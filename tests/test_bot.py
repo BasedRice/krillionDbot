@@ -12,7 +12,7 @@ from krillion.storage import Store
 GUILD = 1
 CHANNEL = 10
 NOON_UTC = dt.datetime(2026, 10, 13, 16, 0, tzinfo=dt.timezone.utc)
-LINK = "-# [krillion.io](https://krillion.io)"
+LINK = "-# 🦐 [krillion.io](https://krillion.io)"
 _ids = itertools.count(1000)
 
 

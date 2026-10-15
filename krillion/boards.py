@@ -111,7 +111,8 @@ def stats_embed(display_name: str, rows: Sequence[Row], wins: int, latest: int) 
 def add_krillion_link(embed: discord.Embed) -> discord.Embed:
     """End a post with a small clickable krillion.io line, just above the footer
     (footers can't hold links). Call it last, after anything else is added."""
-    line = f"-# [{KRILLION_URL.removeprefix('https://')}]({KRILLION_URL})"  # -# is Discord's small text
+    # -# is Discord's small text. Text can't be colored, so the shrimp adds the red.
+    line = f"-# 🦐 [{KRILLION_URL.removeprefix('https://')}]({KRILLION_URL})"
     fields = embed.fields
     if not fields:
         embed.description = f"{embed.description}\n{line}" if embed.description else line

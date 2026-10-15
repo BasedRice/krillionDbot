@@ -7,7 +7,7 @@ import discord
 from krillion import boards
 
 ET = ZoneInfo("America/New_York")
-LINK = "-# [krillion.io](https://krillion.io)"
+LINK = "-# 🦐 [krillion.io](https://krillion.io)"
 
 
 def row(user_id, name, score, puzzle=90, tiles="", check="ok"):
