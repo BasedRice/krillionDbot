@@ -54,9 +54,16 @@ class CommandTreeTests(unittest.IsolatedAsyncioTestCase):
     async def test_commands_are_registered(self):
         client = bot.KrillionBot(Store(":memory:"))
         commands = {c.name: c for c in client.tree.get_commands()}
-        self.assertEqual(set(commands), {"leaderboard", "alltime", "stats", "krillion"})
+        self.assertEqual(set(commands), {"leaderboard", "alltime", "stats", "l", "krillion"})
         self.assertEqual({c.name for c in commands["krillion"].commands}, {"setchannel", "remove", "rescan"})
         self.assertTrue(commands["krillion"].default_permissions.manage_guild)
+
+    async def test_link_command_posts_krillion_url(self):
+        interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
+        await bot.link.callback(interaction)
+        call = interaction.response.send_message.await_args
+        self.assertIn("https://krillion.io", call.args[0])
+        self.assertFalse(call.kwargs.get("ephemeral", False))
 
 
 class TakeTests(unittest.IsolatedAsyncioTestCase):

@@ -41,6 +41,7 @@ VERIFY_SCORES = (os.getenv("VERIFY_SCORES") or "true").strip().lower() not in {"
 DB_PATH = Path(os.getenv("DB_PATH") or Path(os.getenv("LOCALAPPDATA") or Path.home()) / "krillionDbot" / "krillion.db")
 LOCK_PATH = DB_PATH.parent / "bot.lock"
 ALREADY_RUNNING = 3  # exit code when another copy of the bot holds the lock
+KRILLION_URL = "https://krillion.io"
 
 # What the bot needs in the watched channel, with the names Discord shows.
 NEEDED_PERMISSIONS = {
@@ -61,7 +62,7 @@ class KrillionBot(discord.Client):
         super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self.store = store
         self.tree = app_commands.CommandTree(self)
-        for command in (leaderboard, alltime, stats, Admin()):
+        for command in (leaderboard, alltime, stats, link, Admin()):
             self.tree.add_command(command)
         self.tree.error(command_error)
         self.synced_guilds: set[int] = set()
@@ -313,6 +314,12 @@ async def stats(interaction: discord.Interaction, user: Optional[discord.User] =
     embed = boards.stats_embed(user.display_name, rows, store.daily_wins(interaction.guild_id, user.id),
                                store.latest_puzzle(interaction.guild_id))
     await interaction.response.send_message(embed=embed)
+
+
+@app_commands.command(name="l", description="Link to play Krillion")
+@app_commands.guild_only()
+async def link(interaction: discord.Interaction) -> None:
+    await interaction.response.send_message(f"🦐 Play Krillion: {KRILLION_URL}")
 
 
 @app_commands.guild_only()
