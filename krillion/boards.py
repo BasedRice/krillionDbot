@@ -10,6 +10,8 @@ from discord.utils import escape_markdown
 COLOR = 0x1E90FF
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 BOARD_LIMIT = 25
+KRILLION_URL = "https://krillion.io"
+FIELD_LIMIT = 1024  # Discord's cap on an embed field's value
 
 Row = Any  # a sqlite3.Row (or dict) from the scores table
 
@@ -103,6 +105,23 @@ def stats_embed(display_name: str, rows: Sequence[Row], wins: int, latest: int) 
     embed.add_field(name="Daily wins", value=str(wins))
     embed.add_field(name="Streak", value=f"{current} day{'' if current == 1 else 's'}")
     embed.add_field(name="Longest streak", value=f"{longest} day{'' if longest == 1 else 's'}")
+    return embed
+
+
+def add_krillion_link(embed: discord.Embed) -> discord.Embed:
+    """End a post with a small clickable krillion.io line, just above the footer
+    (footers can't hold links). Call it last, after anything else is added."""
+    line = f"-# [{KRILLION_URL.removeprefix('https://')}]({KRILLION_URL})"  # -# is Discord's small text
+    fields = embed.fields
+    if not fields:
+        embed.description = f"{embed.description}\n{line}" if embed.description else line
+        return embed
+    last = fields[-1]
+    if not last.inline and len(last.value) + 1 + len(line) <= FIELD_LIMIT:
+        embed.set_field_at(len(fields) - 1, name=last.name, value=f"{last.value}\n{line}", inline=False)
+    else:
+        # Under a grid of inline fields (or a full field): a full-width row of its own.
+        embed.add_field(name="\u200b", value=line, inline=False)
     return embed
 
 

@@ -2,9 +2,12 @@ import datetime as dt
 import unittest
 from zoneinfo import ZoneInfo
 
+import discord
+
 from krillion import boards
 
 ET = ZoneInfo("America/New_York")
+LINK = "-# [krillion.io](https://krillion.io)"
 
 
 def row(user_id, name, score, puzzle=90, tiles="", check="ok"):
@@ -56,6 +59,36 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(fields["Runs"], "2")
         self.assertEqual(fields["Best"], "320 (#90)")
         self.assertEqual(fields["Streak"], "2 days")
+
+
+class KrillionLinkTests(unittest.TestCase):
+    def test_no_fields_ends_the_description(self):
+        embed = boards.add_krillion_link(boards.alltime_embed([row(4, "AshCat", 320)]))
+        self.assertTrue(embed.description.endswith("· #90\n" + LINK))
+        self.assertEqual(embed.fields, [])
+        self.assertEqual(boards.add_krillion_link(discord.Embed(title="board")).description, LINK)
+
+    def test_joins_a_last_full_width_field(self):
+        embed = discord.Embed(title="board", description="lines")
+        embed.add_field(name="Note", value="hi", inline=False)
+        boards.add_krillion_link(embed)
+        self.assertEqual([(f.name, f.value, f.inline) for f in embed.fields], [("Note", "hi\n" + LINK, False)])
+        self.assertEqual(embed.description, "lines")
+
+    def test_gets_its_own_row_under_inline_fields(self):
+        rows = [row(1, "AshCat", 300, puzzle=89), row(1, "AshCat", 320, puzzle=90)]
+        embed = boards.add_krillion_link(boards.stats_embed("AshCat", rows, wins=1, latest=90))
+        self.assertEqual(len(embed.fields), 7)
+        self.assertEqual(embed.fields[5].value, "2 days")  # Longest streak is left alone
+        last = embed.fields[-1]
+        self.assertEqual((last.name, last.value, last.inline), ("\u200b", LINK, False))
+
+    def test_full_field_gets_a_new_one(self):
+        fits = "x" * (boards.FIELD_LIMIT - len(LINK) - 1)
+        embed = discord.Embed(title="board").add_field(name="Note", value=fits, inline=False)
+        self.assertEqual(len(boards.add_krillion_link(embed).fields[0].value), boards.FIELD_LIMIT)
+        embed = discord.Embed(title="board").add_field(name="Note", value=fits + "x", inline=False)
+        self.assertEqual([f.value for f in boards.add_krillion_link(embed).fields], [fits + "x", LINK])
 
 
 class StreakTests(unittest.TestCase):

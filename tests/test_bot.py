@@ -12,6 +12,7 @@ from krillion.storage import Store
 GUILD = 1
 CHANNEL = 10
 NOON_UTC = dt.datetime(2026, 10, 13, 16, 0, tzinfo=dt.timezone.utc)
+LINK = "-# [krillion.io](https://krillion.io)"
 _ids = itertools.count(1000)
 
 
@@ -130,6 +131,7 @@ class TakeTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ResultsTests(unittest.IsolatedAsyncioTestCase):
+    @patch.object(bot, "local_addons", None)
     async def test_posts_each_puzzle_once(self):
         client = bot.KrillionBot(Store(":memory:"))
         evening = dt.datetime(2026, 10, 12, 23, 0, tzinfo=dt.timezone.utc)  # 7 PM ET on the 12th
@@ -142,8 +144,18 @@ class ResultsTests(unittest.IsolatedAsyncioTestCase):
         embed = channel.send.await_args.kwargs["embed"]
         self.assertEqual(embed.title, "🦐 Krillion #90 — Final Results")
         self.assertIn("**p3** wins with **320**", embed.description)
+        last_block = embed.fields[-1].value if embed.fields else embed.description
+        self.assertEqual(last_block.splitlines()[-1], LINK)  # the clickable krillion.io line comes last
         self.assertIsNone(await client.post_results(GUILD, CHANNEL, dt.date(2026, 10, 12)))
         self.assertEqual(channel.send.await_count, 1)
+
+    async def test_link_goes_under_what_an_addon_adds(self):
+        client, channel = await self.make_day()
+        addon = SimpleNamespace(decorate_leaderboard=lambda e: e.add_field(name="extra", value="hi", inline=False))
+        with patch.object(bot, "local_addons", addon):
+            await client.post_results(GUILD, CHANNEL, dt.date(2026, 10, 12))
+        embed = channel.send.await_args.kwargs["embed"]
+        self.assertEqual([(f.name, f.value) for f in embed.fields], [("extra", "hi\n" + LINK)])
 
     async def make_day(self):
         """A bot watching CHANNEL with #90 played on the evening of Oct 12 (ET)."""

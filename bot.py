@@ -41,7 +41,6 @@ VERIFY_SCORES = (os.getenv("VERIFY_SCORES") or "true").strip().lower() not in {"
 DB_PATH = Path(os.getenv("DB_PATH") or Path(os.getenv("LOCALAPPDATA") or Path.home()) / "krillionDbot" / "krillion.db")
 LOCK_PATH = DB_PATH.parent / "bot.lock"
 ALREADY_RUNNING = 3  # exit code when another copy of the bot holds the lock
-KRILLION_URL = "https://krillion.io"
 
 # What the bot needs in the watched channel, with the names Discord shows.
 NEEDED_PERMISSIONS = {
@@ -223,7 +222,7 @@ class KrillionBot(discord.Client):
             return None
         scores = self.store.puzzle_scores(guild_id, puzzle)
         embed = boards.leaderboard_embed(puzzle, scores, self.store.record(guild_id), final=True)
-        await channel.send(embed=finish_leaderboard(embed))
+        await channel.send(embed=boards.add_krillion_link(finish_leaderboard(embed)))
         self.store.mark_results_posted(guild_id, puzzle)
         log.info("Posted final results for Krillion #%s in #%s", puzzle, channel)
         return puzzle
@@ -287,7 +286,7 @@ async def leaderboard(interaction: discord.Interaction, puzzle: Optional[app_com
         await interaction.response.send_message(text, ephemeral=True)
         return
     embed = boards.leaderboard_embed(puzzle, rows, store.record(interaction.guild_id))
-    await interaction.response.send_message(embed=finish_leaderboard(embed))
+    await interaction.response.send_message(embed=boards.add_krillion_link(finish_leaderboard(embed)))
 
 
 @app_commands.command(description="All-time Krillion record and top 10 scores")
@@ -297,7 +296,8 @@ async def alltime(interaction: discord.Interaction) -> None:
     if not top:
         await interaction.response.send_message("No Krillion scores yet.", ephemeral=True)
         return
-    await interaction.response.send_message(embed=finish_leaderboard(boards.alltime_embed(top)))
+    embed = boards.alltime_embed(top)
+    await interaction.response.send_message(embed=boards.add_krillion_link(finish_leaderboard(embed)))
 
 
 @app_commands.command(description="A player's Krillion stats")
@@ -313,13 +313,13 @@ async def stats(interaction: discord.Interaction, user: Optional[discord.User] =
         return
     embed = boards.stats_embed(user.display_name, rows, store.daily_wins(interaction.guild_id, user.id),
                                store.latest_puzzle(interaction.guild_id))
-    await interaction.response.send_message(embed=embed)
+    await interaction.response.send_message(embed=boards.add_krillion_link(embed))
 
 
 @app_commands.command(name="l", description="Link to play Krillion")
 @app_commands.guild_only()
 async def link(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message(f"🦐 Play Krillion: {KRILLION_URL}")
+    await interaction.response.send_message(f"🦐 Play Krillion: {boards.KRILLION_URL}")
 
 
 @app_commands.guild_only()
