@@ -21,6 +21,7 @@ import bot
 HERE = Path(__file__).resolve().parent
 LOG_PATH = bot.DB_PATH.parent / "bot.log"
 STOP_PATH = bot.DB_PATH.parent / "STOP"
+TASK_NAME = "krillionDbot"  # the login task install_autostart.ps1 creates
 RESTART_DELAY = 30
 MAX_LOG_BYTES = 5_000_000
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -85,13 +86,24 @@ def supervise() -> None:
             time.sleep(2)
 
 
+def launch_supervisor() -> None:
+    """Start the supervisor so it outlives whatever started it. When the login task
+    is installed, Windows runs it, so closing the window or app this was started
+    from can't take the bot down with it."""
+    if os.name == "nt":
+        ran = subprocess.run(["schtasks", "/run", "/tn", TASK_NAME], capture_output=True, creationflags=NO_WINDOW)
+        if ran.returncode == 0:
+            return
+    subprocess.Popen([interpreter(windowless=True), str(HERE / "background.py")], cwd=HERE,
+                     creationflags=DETACHED, start_new_session=os.name != "nt")
+
+
 def start() -> int:
     if bot_is_running():
         print("krillionDbot is already running.")
         return 0
     offset = LOG_PATH.stat().st_size if LOG_PATH.exists() else 0
-    subprocess.Popen([interpreter(windowless=True), str(HERE / "background.py")], cwd=HERE,
-                     creationflags=DETACHED, start_new_session=os.name != "nt")
+    launch_supervisor()
     print("Starting krillionDbot in the background...")
     # Watch the log for the bot logging in, or the supervisor reporting a failed start.
     deadline = time.monotonic() + 45
