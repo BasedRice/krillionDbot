@@ -51,6 +51,28 @@ class RankTests(unittest.TestCase):
         embed = boards.alltime_embed([row(4, "AshCat", 320), row(1, "Fire Alarm", 320, puzzle=91)])
         self.assertIn("Record: **320** by **AshCat** on #90 (matched by Fire Alarm)", embed.description)
 
+    def test_asterisk_and_footnote(self):
+        starred = dict(row(3, "Ultrawide Villain", 445, puzzle=92), asterisk="sus")
+        board = [starred, row(1, "angrymushroom", 295, puzzle=92)]
+        embed = boards.leaderboard_embed(92, board, starred, final=True)
+        self.assertIn("wins with **445\\***", embed.description)
+        self.assertIn("**Ultrawide Villain** — 445\\*", embed.description)
+        self.assertEqual(embed.description.count("-# \\* sus"), 1)  # board row and record share one note
+        self.assertIn("all-time record 445* (Ultrawide Villain, #92)", embed.footer.text)
+        alltime = boards.alltime_embed([starred, dict(row(2, "B", 300), asterisk="sus")])
+        self.assertIn("Record: **445\\***", alltime.description)
+        self.assertEqual(alltime.description.count("-# \\* sus"), 1)
+
+    def test_no_footnote_without_asterisks(self):
+        embed = boards.leaderboard_embed(90, SCREENSHOT, row(4, "AshCat", 320))
+        self.assertNotIn("\\*", embed.description)
+        self.assertNotIn("*", embed.footer.text)
+
+    def test_record_note_shows_even_off_the_board(self):
+        record = dict(row(3, "Ultrawide Villain", 445, puzzle=92), asterisk="sus")
+        embed = boards.leaderboard_embed(95, [row(4, "AshCat", 415, puzzle=95)], record)
+        self.assertIn("-# \\* sus", embed.description)
+
 
 class StatsTests(unittest.TestCase):
     def test_stats_fields(self):

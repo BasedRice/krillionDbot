@@ -34,12 +34,22 @@ CREATE TABLE IF NOT EXISTS removed (
     message_id INTEGER PRIMARY KEY
 );
 
+-- Scores an admin marked with an asterisk and a footnote. Keyed by message, so a
+-- mark survives a remove and rescan.
+CREATE TABLE IF NOT EXISTS asterisks (
+    message_id INTEGER PRIMARY KEY,
+    note       TEXT    NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS results_posted (
     guild_id INTEGER NOT NULL,
     puzzle   INTEGER NOT NULL,
     PRIMARY KEY (guild_id, puzzle)
 );
 """
+
+# Score rows for the boards, with any asterisk note as "asterisk".
+SCORES = "SELECT s.*, a.note AS asterisk FROM scores s LEFT JOIN asterisks a USING (message_id)"
 
 
 class Store:
@@ -98,13 +108,36 @@ class Store:
             )
         return row
 
+    def unremove(self, message_id: int) -> None:
+        """Let a removed post count again; a rescan picks it back up."""
+        self.db.execute("DELETE FROM removed WHERE message_id = ?", (message_id,))
+
     def is_removed(self, message_id: int) -> bool:
         return self.db.execute("SELECT 1 FROM removed WHERE message_id = ?", (message_id,)).fetchone() is not None
+
+    def set_asterisk(self, guild_id: int, puzzle: int, user_id: int, note: str | None) -> sqlite3.Row | None:
+        """Mark a score with an asterisk and footnote, or unmark it when note is None.
+        Returns the score, or None if the player has no score for that puzzle."""
+        row = self.db.execute(
+            "SELECT * FROM scores WHERE guild_id = ? AND puzzle = ? AND user_id = ?",
+            (guild_id, puzzle, user_id),
+        ).fetchone()
+        if row is None:
+            return None
+        if note is None:
+            self.db.execute("DELETE FROM asterisks WHERE message_id = ?", (row["message_id"],))
+        else:
+            self.db.execute(
+                "INSERT INTO asterisks (message_id, note) VALUES (?, ?)"
+                " ON CONFLICT (message_id) DO UPDATE SET note = excluded.note",
+                (row["message_id"], note),
+            )
+        return row
 
     def puzzle_scores(self, guild_id: int, puzzle: int) -> list[sqlite3.Row]:
         """A puzzle's scores, best first; ties go to whoever posted first."""
         return self.db.execute(
-            "SELECT * FROM scores WHERE guild_id = ? AND puzzle = ? ORDER BY score DESC, message_id",
+            SCORES + " WHERE guild_id = ? AND puzzle = ? ORDER BY score DESC, message_id",
             (guild_id, puzzle),
         ).fetchall()
 
@@ -115,7 +148,16 @@ class Store:
     def top_scores(self, guild_id: int, limit: int = 10) -> list[sqlite3.Row]:
         """Best single scores ever; on a tie the earliest post ranks first."""
         return self.db.execute(
-            "SELECT * FROM scores WHERE guild_id = ? ORDER BY score DESC, message_id LIMIT ?",
+            SCORES + " WHERE guild_id = ? ORDER BY score DESC, message_id LIMIT ?",
+            (guild_id, limit),
+        ).fetchall()
+
+    def top_players(self, guild_id: int, limit: int = 10) -> list[sqlite3.Row]:
+        """Each player's best single score, best first; ties as in top_scores."""
+        return self.db.execute(
+            "SELECT * FROM (SELECT b.*, ROW_NUMBER() OVER (PARTITION BY user_id"
+            " ORDER BY score DESC, message_id) AS nth FROM (" + SCORES + " WHERE guild_id = ?) b)"
+            " WHERE nth = 1 ORDER BY score DESC, message_id LIMIT ?",
             (guild_id, limit),
         ).fetchall()
 
@@ -128,7 +170,7 @@ class Store:
 
     def player_scores(self, guild_id: int, user_id: int) -> list[sqlite3.Row]:
         return self.db.execute(
-            "SELECT * FROM scores WHERE guild_id = ? AND user_id = ? ORDER BY puzzle",
+            SCORES + " WHERE guild_id = ? AND user_id = ? ORDER BY puzzle",
             (guild_id, user_id),
         ).fetchall()
 

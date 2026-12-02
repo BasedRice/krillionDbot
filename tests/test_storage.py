@@ -34,6 +34,17 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(self.store.record(GUILD)["user_id"], 2)
         self.assertEqual([r["user_id"] for r in self.store.top_scores(GUILD)], [2, 1, 3])
 
+    def test_top_players_keeps_each_players_best(self):
+        save(self.store, puzzle=92, user=1, score=445, message_id=100)
+        save(self.store, puzzle=95, user=1, score=485, message_id=200)
+        save(self.store, puzzle=95, user=2, score=415, message_id=201)
+        save(self.store, puzzle=90, user=2, score=320, message_id=50)
+        save(self.store, puzzle=91, user=3, score=415, message_id=60)
+        top = self.store.top_players(GUILD)
+        self.assertEqual([(r["user_id"], r["score"]) for r in top], [(1, 485), (3, 415), (2, 415)])
+        self.assertEqual([r["user_id"] for r in self.store.top_players(GUILD, 2)], [1, 3])
+        self.assertEqual(len(self.store.top_scores(GUILD)), 5)  # record keeping still sees every score
+
     def test_removed_score_is_gone_and_remembered(self):
         save(self.store, puzzle=90, user=1, score=595, message_id=100)
         save(self.store, puzzle=90, user=2, score=225, message_id=101)
@@ -41,6 +52,22 @@ class ScoreTests(unittest.TestCase):
         self.assertTrue(self.store.is_removed(100))
         self.assertEqual(self.store.record(GUILD)["score"], 225)
         self.assertIsNone(self.store.remove_score(GUILD, 90, 1))
+
+    def test_asterisk_shows_on_scores_and_survives_remove_and_rescan(self):
+        save(self.store, puzzle=92, user=1, score=445, message_id=100)
+        save(self.store, puzzle=92, user=2, score=295, message_id=101)
+        self.assertIsNone(self.store.set_asterisk(GUILD, 92, 3, "nope"))
+        self.assertEqual(self.store.set_asterisk(GUILD, 92, 1, "sus")["score"], 445)
+        self.assertEqual([r["asterisk"] for r in self.store.puzzle_scores(GUILD, 92)], ["sus", None])
+        self.assertEqual(self.store.record(GUILD)["asterisk"], "sus")
+        self.store.set_asterisk(GUILD, 92, 1, "cheating")
+        self.store.remove_score(GUILD, 92, 1)
+        self.store.unremove(100)
+        self.assertFalse(self.store.is_removed(100))
+        self.assertEqual(save(self.store, puzzle=92, user=1, score=445, message_id=100), "new")
+        self.assertEqual(self.store.player_scores(GUILD, 1)[0]["asterisk"], "cheating")
+        self.store.set_asterisk(GUILD, 92, 1, None)
+        self.assertIsNone(self.store.top_scores(GUILD)[0]["asterisk"])
 
     def test_daily_wins_only_count_finished_puzzles(self):
         save(self.store, puzzle=89, user=1, score=300, message_id=1)

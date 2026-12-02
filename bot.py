@@ -289,10 +289,10 @@ async def leaderboard(interaction: discord.Interaction, puzzle: Optional[app_com
     await interaction.response.send_message(embed=boards.add_krillion_link(finish_leaderboard(embed)))
 
 
-@app_commands.command(description="All-time Krillion record and top 10 scores")
+@app_commands.command(description="All-time Krillion record and top 10 players (best score each)")
 @app_commands.guild_only()
 async def alltime(interaction: discord.Interaction) -> None:
-    top = interaction.client.store.top_scores(interaction.guild_id, 10)
+    top = interaction.client.store.top_players(interaction.guild_id, 10)
     if not top:
         await interaction.response.send_message("No Krillion scores yet.", ephemeral=True)
         return
@@ -360,6 +360,22 @@ class Admin(app_commands.Group, name="krillion", description="krillionDbot setti
         await bot.unreact(row)
         await interaction.response.send_message(
             f"Removed {row['user_name']}'s {row['score']} on Krillion #{puzzle}.", ephemeral=True)
+
+    @app_commands.command(description="Put an asterisk and a footnote on a player's score (it still counts)")
+    @app_commands.describe(user="Whose score", puzzle="Puzzle number, e.g. 90",
+                           note="Footnote text (leave empty to take the asterisk off)")
+    async def asterisk(self, interaction: discord.Interaction, user: discord.User,
+                       puzzle: app_commands.Range[int, 1],
+                       note: Optional[app_commands.Range[str, 1, 200]] = None) -> None:
+        bot: KrillionBot = interaction.client
+        row = bot.store.set_asterisk(interaction.guild_id, puzzle, user.id, note)
+        if row is None:
+            await interaction.response.send_message(f"{user.display_name} has no score for Krillion #{puzzle}.",
+                                                    ephemeral=True)
+            return
+        done = f"Marked with * ({note})" if note else "Took the * off"
+        await interaction.response.send_message(
+            f"{done}: {row['user_name']}'s {row['score']} on Krillion #{puzzle}.", ephemeral=True)
 
     @app_commands.command(description="Re-read the watched channel's whole history for missed scores")
     async def rescan(self, interaction: discord.Interaction) -> None:

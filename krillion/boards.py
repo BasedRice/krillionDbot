@@ -40,12 +40,34 @@ def flag(row: Row) -> str:
     return " ⚠️" if row["check_status"] == "mismatch" else ""
 
 
+def asterisk_note(row: Row) -> str | None:
+    try:
+        return row["asterisk"]
+    except (KeyError, IndexError):  # rows read without the asterisks join
+        return None
+
+
+def star(row: Row) -> str:
+    return "\\*" if asterisk_note(row) else ""
+
+
+def footnotes(rows: Sequence[Row]) -> list[str]:
+    """One small `* note` line per different note among the rows shown."""
+    notes = dict.fromkeys(note for row in rows if (note := asterisk_note(row)))
+    return [f"-# \\* {escape_markdown(note)}" for note in notes]
+
+
+def with_footnotes(lines: list[str], rows: Sequence[Row]) -> list[str]:
+    notes = footnotes(rows)
+    return lines + [""] + notes if notes else lines
+
+
 def board_lines(rows: Sequence[Row], limit: int = BOARD_LIMIT) -> list[str]:
     ranks = rank([row["score"] for row in rows])
     lines = []
     for r, row in zip(ranks, rows[:limit]):
         tiles = f"  {row['tiles']}" if row["tiles"] else ""
-        lines.append(f"{place(r)} **{name(row)}** — {row['score']}{flag(row)}{tiles}")
+        lines.append(f"{place(r)} **{name(row)}** — {row['score']}{star(row)}{flag(row)}{tiles}")
     if len(rows) > limit:
         lines.append(f"…and {len(rows) - limit} more")
     return lines
@@ -57,26 +79,30 @@ def leaderboard_embed(puzzle: int, rows: Sequence[Row], record: Row | None, *,
     if final:
         winners = [name(row) for row in rows if row["score"] == rows[0]["score"]]
         verb = "wins" if len(winners) == 1 else "tie for the win"
-        lines.insert(0, f"👑 **{join_names(winners)}** {verb} with **{rows[0]['score']}**!\n")
+        lines.insert(0, f"👑 **{join_names(winners)}** {verb} with **{rows[0]['score']}{star(rows[0])}**!\n")
+    # The footer names the record, so its note counts even when it's off this board.
+    lines = with_footnotes(lines, list(rows[:BOARD_LIMIT]) + ([record] if record is not None else []))
     title = f"🦐 Krillion #{puzzle} — {'Final Results' if final else 'Leaderboard'}"
     embed = discord.Embed(title=title, description="\n".join(lines), color=COLOR)
     average = round(sum(row["score"] for row in rows) / len(rows))
     footer = f"{len(rows)} player{'' if len(rows) == 1 else 's'} · avg {average}"
     if record is not None:
-        footer += f" · all-time record {record['score']} ({record['user_name']}, #{record['puzzle']})"
+        # Footers are plain text, so no backslash before the asterisk.
+        record_star = "*" if asterisk_note(record) else ""
+        footer += f" · all-time record {record['score']}{record_star} ({record['user_name']}, #{record['puzzle']})"
     embed.set_footer(text=footer)
     return embed
 
 
 def alltime_embed(top: Sequence[Row]) -> discord.Embed:
     best = top[0]
-    header = f"Record: **{best['score']}** by **{name(best)}** on #{best['puzzle']}"
+    header = f"Record: **{best['score']}{star(best)}** by **{name(best)}** on #{best['puzzle']}"
     matched = [name(row) for row in top[1:] if row["score"] == best["score"]]
     if matched:
         header += f" (matched by {join_names(matched)})"
     ranks = rank([row["score"] for row in top])
-    lines = [f"{place(r)} **{name(row)}** — {row['score']}{flag(row)} · #{row['puzzle']}"
-             for r, row in zip(ranks, top)]
+    lines = with_footnotes([f"{place(r)} **{name(row)}** — {row['score']}{star(row)}{flag(row)} · #{row['puzzle']}"
+                            for r, row in zip(ranks, top)], top)
     return discord.Embed(title="🏆 Krillion All-Time Top 10",
                          description=header + "\n\n" + "\n".join(lines), color=COLOR)
 
@@ -101,7 +127,7 @@ def stats_embed(display_name: str, rows: Sequence[Row], wins: int, latest: int) 
     embed = discord.Embed(title=f"🦐 Krillion stats: {display_name}", color=COLOR)
     embed.add_field(name="Runs", value=str(len(rows)))
     embed.add_field(name="Average", value=f"{average:.0f}")
-    embed.add_field(name="Best", value=f"{best['score']} (#{best['puzzle']})")
+    embed.add_field(name="Best", value=f"{best['score']}{star(best)} (#{best['puzzle']})")
     embed.add_field(name="Daily wins", value=str(wins))
     embed.add_field(name="Streak", value=f"{current} day{'' if current == 1 else 's'}")
     embed.add_field(name="Longest streak", value=f"{longest} day{'' if longest == 1 else 's'}")

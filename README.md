@@ -30,11 +30,12 @@ Krillion #90 🦐
 | Command | Who | What |
 |---|---|---|
 | `/leaderboard [puzzle]` | everyone | Board for the newest puzzle, or any puzzle number |
-| `/alltime` | everyone | All-time record and top 10 scores |
+| `/alltime` | everyone | All-time record and top 10 players, each with their best score |
 | `/stats [user]` | everyone | Runs, average, best, daily wins, streaks |
 | `/l` | everyone | Link to play Krillion (krillion.io) |
 | `/krillion setchannel [channel]` | Manage Server | Watch a channel and import its history |
 | `/krillion remove <user> <puzzle>` | Manage Server | Delete a bad or fake score |
+| `/krillion asterisk <user> <puzzle> [note]` | Manage Server | Keep a score but mark it with * and a footnote (leave the note empty to take the * off) |
 | `/krillion rescan` | Manage Server | Re-read the watched channel's history |
 
 ## What's in this repo
